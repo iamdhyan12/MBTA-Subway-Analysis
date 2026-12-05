@@ -52,4 +52,6 @@ These rates are raw. They are not yet restricted to complete station-days (Phase
 
 **Result.** `data/02_db/transit.sqlite` is 736 MB. Raw files kept for Drive: gated entries zip (80 MB), monthly CSVs (<1 MB), GTFS zips (102 MB). A draft `data/00_README.md` is ready for the Drive upload (Option B: database plus small raw files, about 0.9 GB).
 
+**Drive.** Shared folder created by Dhyan: https://drive.google.com/drive/folders/10l7GHk34-uy1tj_NdLL-At_WXl9zYG31. The link is in the README. Before upload, the database was switched from WAL to single-file mode (`PRAGMA journal_mode=DELETE`), so only `transit.sqlite` needs uploading.
+
 **Next (Phase 2).** Completeness per station-day (observed ÷ scheduled departures), `gated_daily`, `gated_profile`, and the Multi-line group.

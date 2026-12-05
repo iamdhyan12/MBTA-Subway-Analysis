@@ -5,7 +5,9 @@ DS 5110 team project: Aryan Mehta, Chaman Kumar, Dhyan Patel, Nishi Patel, Priya
 Weekday MBTA subway ridership collapsed in 2020 and has not fully recovered. We measure recovery each fall from 2019 to 2025, ask whether it is linked to service reliability (long gaps between trains), and use machine learning to describe stations and predict demand and late trains. Stage 1 covers the subway; bus is added only if time allows.
 
 ## Repository
-Code only. All data lives in the shared Google Drive folder `DS5110_TransitData/` (link: _to add_).
+Code only. All data lives in the shared Google Drive folder: https://drive.google.com/drive/folders/10l7GHk34-uy1tj_NdLL-At_WXl9zYG31?usp=sharing
+
+To use the data, download `02_db/transit.sqlite` into `data/02_db/` on your laptop and work on that local copy. Never open the database straight from the Drive folder.
 
 | File | What it does |
 |---|---|
