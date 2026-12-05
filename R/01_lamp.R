@@ -71,7 +71,7 @@ for (i in seq_len(nrow(todo))) {
 for (s in c("CREATE INDEX IF NOT EXISTS ix_sdr ON station_day_rel(parent_station, service_date)",
             "CREATE INDEX IF NOT EXISTS ix_arr ON arrivals_2025(service_date, route_id)"))
   dbExecute(con, s)
-q <- \(s) print(dbGetQuery(con, s), n = Inf)
+q <- \(s) print(dbGetQuery(con, s))
 msg("Days not loaded (missing from index or empty file)")
 q("SELECT status, unit FROM load_log WHERE source = 'lamp' AND status != 'ok' ORDER BY unit")
 msg("Long-gap rate by fall (scheduled trips only)")
