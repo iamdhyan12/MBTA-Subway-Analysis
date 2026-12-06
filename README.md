@@ -18,6 +18,9 @@ To use the data, download `02_db/transit.sqlite` into `data/02_db/` on your lapt
 | `R/02a_stations.R` | Station lookup: name, lines, line group (Multi-line for shared stations), baseline and GLX/Lechmere flags, location |
 | `R/02b_gated.R` | Daily entries per station, partly reported days (`low_day`), weekday 30-minute profiles |
 | `R/02c_reliability.R` | Completeness of the headway data (observed vs scheduled trains) per station-day |
+| `R/03a_ridership.R` | Station × fall weekday riders and recovery vs Fall 2019; day-of-week detail |
+| `R/03b_reliability.R` | Station × fall long-gap rate (complete days) and scheduled service |
+| `R/03c_summaries.R` | Mid-week premium; system, line and station summaries; CSV export to `data/03_derived/` |
 | `LOG.md` | What was done, when, and what came out |
 
 ## How to run
@@ -32,6 +35,10 @@ Rscript R/01_gtfs.R
 Rscript R/02a_stations.R
 Rscript R/02b_gated.R
 Rscript R/02c_reliability.R
+# Phase 3 (in this order, under a minute in total)
+Rscript R/03a_ridership.R
+Rscript R/03b_reliability.R
+Rscript R/03c_summaries.R
 ```
 
 Each script can be rerun safely: anything already loaded (recorded in the `load_log` table) is skipped. Every script ends by printing its checks.
@@ -54,7 +61,25 @@ Each script can be rerun safely: anything already loaded (recorded in the `load_
 | `station_dir_day` | Station × line × direction × day: observed vs scheduled trains, headways, long gaps |
 | `station_day` | Station × day: `completeness`, `is_complete` (≥ 90% of scheduled trains seen), `long_gap_rate` |
 
-Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years.
+| `station_year` | Station × fall: riders, recovery, long-gap rate, scheduled service, mid-week premium |
+| `station_year_dow` | Station × fall × weekday (Mon–Fri): riders and recovery vs the same weekday in 2019 |
+| `line_year` | Line group × fall: weighted and median recovery, long-gap rate, service, mid-week premium |
+| `system_year` | Fall: the same measures for the whole recovery set (63 stations) |
+| `station_summary` | Station: 2019 and 2025 values, changes, recovery trend 2021–2025, location |
+
+Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years. The Phase 3 tables are also saved as CSV in `data/03_derived/` (on Drive in `03_derived/`); most EDA and statistics need only these.
+
+### Column guide: `station_year`
+| Column | Meaning |
+|---|---|
+| `riders` | Mean entries per usable fall weekday |
+| `n_days`, `n_low_days`, `enough_days` | Usable weekdays, left-out days, whether there are at least 30 usable weekdays |
+| `riders_2019`, `recovery`, `log_recovery` | Fall 2019 baseline and recovery vs it |
+| `long_gap_rate` | Long gaps ÷ headways on complete weekdays (needs ≥ 10 complete weekdays) |
+| `long_gap_all` | Same on all weekdays (sensitivity check only) |
+| `sched_trips`, `service_ratio` | Scheduled departures on the typical weekday; ratio to Fall 2019 |
+| `sched_hw_peak_min` | Mean scheduled headway 7:00–8:59 (minutes) |
+| `midweek_premium` | Tue–Thu riders ÷ Monday and Friday riders |
 
 ## Data sources
 - Gated Station Entries: MBTA portal item `7859894afb5641ce91a2bb03599fdf5b`
