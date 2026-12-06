@@ -1,6 +1,7 @@
 # 01_lamp.R — MBTA LAMP subway headways (daily parquet files).
 #   station_day_rel : all falls 2019-2025, station x line x direction x day counts
 #   arrivals_2025   : every scheduled arrival, Jun-Nov 2025 (input for ML4)
+# Implausible headways (ratio > 10 or gap > 3 h) are counted in n_impl and excluded.
 # Each day is downloaded, aggregated, written, then the raw file is deleted
 # (set KEEP_RAW=1 to keep it). Re-running skips days already in load_log.
 # Run from the project root: Rscript R/01_lamp.R
@@ -36,14 +37,15 @@ for (i in seq_len(nrow(todo))) {
            sched_s = coalesce(scheduled_departure_time, scheduled_arrival_time),
            act_s = coalesce(move_timestamp, stop_timestamp) - midnight,
            hour = as.integer((if_else(added == 1 | is.na(sched_s), act_s, sched_s) %/% 3600) %% 24),
-           ok = added == 0 & headway_trunk_seconds > 0 & scheduled_headway_trunk > 0,
-           ok = coalesce(ok, FALSE),
            ratio = headway_trunk_seconds / scheduled_headway_trunk,
+           valid = coalesce(added == 0 & headway_trunk_seconds > 0 & scheduled_headway_trunk > 0, FALSE),
+           impl  = valid & (ratio > 10 | headway_trunk_seconds > 3 * 3600),   # implausible
+           ok    = valid & !impl,
            long_gap = as.integer(ratio > 1.5))
 
   day <- obs |>
     group_by(trunk_route_id, route_id, parent_station, direction_id = as.integer(direction_id)) |>
-    summarise(n_arrivals = n(), n_added = sum(added), n_headways = sum(ok),
+    summarise(n_arrivals = n(), n_added = sum(added), n_impl = sum(impl), n_headways = sum(ok),
               n_long_gap = sum(long_gap[ok]), sum_ratio = sum(ratio[ok]), .groups = "drop") |>
     mutate(mode = "subway", service_date = d, .before = 1)
 

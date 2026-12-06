@@ -46,6 +46,17 @@ monthly <- bind_rows(ma, ml) |>
 dbWriteTable(con, "ridership_monthly", monthly, overwrite = TRUE)
 mark_loaded(con, "monthly", "all", nrow(monthly))
 
+# ---- Fill missing stop IDs -------------------------------------------------------------
+# GSE 2022-2024 leaves stop_id blank for the GLX stations and the Mattapan Line;
+# take the ID used for the same station name in other years.
+dbExecute(con, "CREATE TEMP TABLE id_map AS SELECT station_name, MAX(stop_id) AS stop_id
+                 FROM gated_entries WHERE stop_id != '' GROUP BY station_name")
+dbExecute(con, "UPDATE gated_entries SET stop_id = (SELECT m.stop_id FROM id_map m
+                   WHERE m.station_name = gated_entries.station_name)
+                 WHERE stop_id IS NULL OR stop_id = ''")
+msg("Rows still without stop_id: ",
+    dbGetQuery(con, "SELECT COUNT(*) n FROM gated_entries WHERE stop_id IS NULL OR stop_id = ''")$n)
+
 # ---- Checks ---------------------------------------------------------------------------
 dbExecute(con, "CREATE INDEX IF NOT EXISTS ix_gse ON gated_entries(stop_id, service_date)")
 q <- \(s) print(dbGetQuery(con, s))
