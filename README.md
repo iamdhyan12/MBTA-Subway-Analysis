@@ -21,6 +21,9 @@ To use the data, download `02_db/transit.sqlite` into `data/02_db/` on your lapt
 | `R/03a_ridership.R` | Station × fall weekday riders and recovery vs Fall 2019; day-of-week detail |
 | `R/03b_reliability.R` | Station × fall long-gap rate (complete days) and scheduled service |
 | `R/03c_summaries.R` | Mid-week premium; system, line and station summaries; CSV export to `data/03_derived/` |
+| `R/utils_plot.R` | Line colours, theme, figure save helper |
+| `R/04a_eda_recovery.R` | Recovery charts (f01–f06) |
+| `R/04b_eda_reliability.R` | Reliability charts (f07–f10) |
 | `LOG.md` | What was done, when, and what came out |
 
 ## How to run
@@ -39,6 +42,9 @@ Rscript R/02c_reliability.R
 Rscript R/03a_ridership.R
 Rscript R/03b_reliability.R
 Rscript R/03c_summaries.R
+# Phase 4 (figures go to figs/)
+Rscript R/04a_eda_recovery.R
+Rscript R/04b_eda_reliability.R
 ```
 
 Each script can be rerun safely: anything already loaded (recorded in the `load_log` table) is skipped. Every script ends by printing its checks.
@@ -60,7 +66,6 @@ Each script can be rerun safely: anything already loaded (recorded in the `load_
 | `gated_profile` | Station × fall × 30-minute slot: weekday share of entries (for clustering) |
 | `station_dir_day` | Station × line × direction × day: observed vs scheduled trains, headways, long gaps |
 | `station_day` | Station × day: `completeness`, `is_complete` (≥ 90% of scheduled trains seen), `long_gap_rate` |
-
 | `station_year` | Station × fall: riders, recovery, long-gap rate, scheduled service, mid-week premium |
 | `station_year_dow` | Station × fall × weekday (Mon–Fri): riders and recovery vs the same weekday in 2019 |
 | `line_year` | Line group × fall: weighted and median recovery, long-gap rate, service, mid-week premium |
@@ -80,6 +85,20 @@ Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_com
 | `sched_trips`, `service_ratio` | Scheduled departures on the typical weekday; ratio to Fall 2019 |
 | `sched_hw_peak_min` | Mean scheduled headway 7:00–8:59 (minutes) |
 | `midweek_premium` | Tue–Thu riders ÷ Monday and Friday riders |
+
+## Figures (`figs/`)
+| File | Takeaway |
+|---|---|
+| `f01_monthly_index` | Ridership collapsed in April 2020; still below 2019 |
+| `f02_recovery_by_fall` | About two-thirds of 2019 riders by Fall 2025 |
+| `f03_recovery_by_line` | Red Line and downtown recovered least |
+| `f04_recovery_by_weekday` | Mid-week days now recover most (hybrid work) |
+| `f05_station_ranking` | Stations range from 46% (Davis) to 161% (WTC) |
+| `f06_daily_rhythms` | Downtown peaks in the evening, residential in the morning |
+| `f07_longgap_and_service` | Long gaps fell with service cuts, rose when service returned |
+| `f08_longgap_by_hour` | Green has gaps all day; Red worst in the evening |
+| `f09_recovery_vs_longgap` | No clear link in Fall 2025 (r = -0.12) |
+| `f10_longgap_vs_headway` | Long gaps are rarer where trains run less often |
 
 ## Data sources
 - Gated Station Entries: MBTA portal item `7859894afb5641ce91a2bb03599fdf5b`
