@@ -40,6 +40,17 @@ mark_loaded <- function(con, source, unit, rows, status = "ok")
   dbExecute(con, "INSERT OR REPLACE INTO load_log VALUES (?, ?, ?, ?, ?)",
             params = list(source, unit, as.integer(rows), status, format(Sys.time())))
 
+# Run a block of SQL statements separated by semicolons.
+run_sql <- function(con, sql)
+  for (s in strsplit(sql, ";")[[1]]) if (nzchar(trimws(s))) dbExecute(con, s)
+
+# Before uploading the database: single-file mode, fresh statistics.
+db_finalize <- function(con) {
+  dbExecute(con, "PRAGMA wal_checkpoint(TRUNCATE)")
+  dbExecute(con, "ANALYZE")
+  dbExecute(con, "PRAGMA journal_mode = DELETE")
+}
+
 # Calendar: weekday = Mon-Fri excluding US federal holidays.
 make_calendar <- function(years = 2018:2026) {
   nth <- function(y, m, wd, n) { d <- make_date(y, m, 1); d + ((wd - wday(d)) %% 7) + 7 * (n - 1) }
