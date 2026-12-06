@@ -90,23 +90,30 @@ Followed `phase2_instructions.md`. There are 3 new scripts (`R/02a_stations.R`, 
 
 **Step 4: `station_dir_day` (173,347), `station_day` (83,103).**
 - **Fix: added trips now count as observed trains.** The instructions used observed = arrivals − added. That gave a mean completeness of only 0.62–0.72, with Red Line northbound at 0.60 everywhere. On 2025-10-15 at Park Street, LAMP tagged 75 of 210 northbound Red Line trains as `ADDED`. These are real trains LAMP could not match to a scheduled trip, so they now count as observed. They stay excluded from the long-gap counts.
-- After the fix, on fall weekdays:
+- **Fix: a typical schedule day per line (`R/01_gtfs.R`).**
+  - **The problem.** The single October schedule day fell inside a shutdown in 2023 (Red Line, Mattapan) and in 2024 (Orange Line; seven stations had no service that day). Those station-days could never count as complete: 257 gated station-days in 2023 and 357 in 2024. That removed whole lines from those years.
+  - **What I changed.** For each line and day type, the candidates are every Wednesday, Saturday and Sunday in Sep–Nov that falls inside the feed's calendar and is not a holiday. The script picks the candidate whose subway trip count is closest to that line's median over the candidates, and breaks ties by nearness to Oct 15. The choice is stored in `gtfs_rep_days` and in `gtfs_sched_headways.rep_date`.
+  - **Candidates.** Each line has 6–8 candidate days per year, so the warning for fewer than 4 never fired.
+  - **Weekday days chosen:** 2023 Red and Mattapan moved to 2023-10-11, before the diversion. 2024 Orange moved to 2024-10-23 (330 trips, against 250 in 2023 and 422 in 2025).
+- **Result.** Gated station-days that can never be complete: 2023 went from 257 to **2**, and 2024 from 357 to **0**. Fall weekday results:
 
 | Fall | Mean completeness | Share complete | Long-gap rate, all days | Long-gap rate, complete days |
 |---|---|---|---|---|
 | 2019 | 0.909 | 0.628 | 0.2024 | 0.1753 |
-| 2020 | 0.922 | 0.714 | 0.1754 | 0.1454 |
-| 2021 | 0.936 | 0.694 | 0.1721 | 0.1392 |
+| 2020 | 0.925 | 0.716 | 0.1754 | 0.1454 |
+| 2021 | 0.918 | 0.646 | 0.1721 | 0.1349 |
 | 2022 | 0.935 | 0.635 | 0.1590 | 0.1285 |
-| 2023 | 0.918 | 0.587 | 0.1785 | 0.1354 |
-| 2024 | 0.990 | 0.811 | 0.1638 | 0.1643 |
+| 2023 | 0.919 | 0.650 | 0.1785 | 0.1314 |
+| 2024 | 0.960 | 0.827 | 0.1638 | 0.1601 |
 | 2025 | 0.988 | 0.882 | 0.1608 | 0.1559 |
 
-- 2019 completeness is the lowest, as expected. Gated stations' complete fall-weekday station-days by year: 2583, 3224, 3199, 2208, 2942, 2982, 3436.
-- **Known limitation: the one-day October schedule.** In some years the representative day fell inside a shutdown:
-  - 2023: Red Line and Mattapan.
-  - 2024: Orange Line. Seven stations had no service at all that day, and Back Bay's completeness is about 1.2–1.3 on normal days.
-
-  The effect is that these station-days count as unscheduled, so they are never complete: 257 gated station-days in 2023 and 357 in 2024 are dropped. Others show completeness > 1.2, which still counts as complete. Green Line surface stops show about half of the scheduled trains, a gap in LAMP's surface data; none of these stops is gated.
+- 2019 completeness is the lowest, as expected. Complete fall-weekday station-days at gated stations, by year: 2583, 3240, 3129, 2208, **3192, 3092**, 3436. 2023 and 2024 went up from 2942 and 2982.
+- **Shutdown days now show low completeness and stay incomplete.** Example: Back Bay is at about 0.73 on Orange Line segment-shutdown days in Oct 2024 (Oct 8–18, Oct 28–Nov 1) and 0.92–1.00 on normal days. Its entries stayed normal, so `low_day = 0` is correct.
+- **Fall weekdays with completeness < 0.3 at gated stations:** in 2023–2025, every one is either flagged as `low_day` or has no gated entries that day. In both cases it doesn't count as lost riders.
+  - Not flagged: 2021-09-28 at Andrew, Broadway and South Station (completeness about 0.25; entries low but above the low-day threshold). This looks like a one-day Red Line disruption, and it is left as is.
+- **Remaining cases.**
+  - Science Park in 2021: 47 unscheduled days, because trains ran through while the station was closed. It has no gated data that year.
+  - Completeness > 1.2: 67–410 station-days per fall, mostly Green Line. These count as complete.
+  - Green Line surface stops show about half of the scheduled trains, a gap in LAMP's surface data. None of them is gated.
 
 **Step 5.** Ran `VACUUM` and `db_finalize()`. `transit.sqlite` is **770 MB**, one file with no `-wal`. Updated the README and the draft Drive `00_README.md`. The database still has to be re-uploaded to Drive.

@@ -14,7 +14,7 @@ To use the data, download `02_db/transit.sqlite` into `data/02_db/` on your lapt
 | `R/utils.R` | Paths, download helper, load log, calendar (weekday and federal-holiday flags) |
 | `R/01_ridership.R` | Gated station entries (Sep–Nov 2019–2025) and monthly ridership by line (2018–2026) |
 | `R/01_lamp.R` | LAMP subway headways: station-day reliability for all falls, plus every arrival Jun–Nov 2025 |
-| `R/01_gtfs.R` | One mid-October GTFS schedule per year 2019–2025: stops, routes, scheduled subway headways |
+| `R/01_gtfs.R` | One mid-October GTFS feed per year 2019–2025: stops, routes, scheduled subway headways on a typical fall day chosen per line (avoids shutdown days) |
 | `R/02a_stations.R` | Station lookup: name, lines, line group (Multi-line for shared stations), baseline and GLX/Lechmere flags, location |
 | `R/02b_gated.R` | Daily entries per station, partly reported days (`low_day`), weekday 30-minute profiles |
 | `R/02c_reliability.R` | Completeness of the headway data (observed vs scheduled trains) per station-day |
@@ -45,6 +45,7 @@ Each script can be rerun safely: anything already loaded (recorded in the `load_
 | `station_day_rel` | Station × line × direction × day: arrivals, headways, long gaps (`mode` column) |
 | `arrivals_2025` | One scheduled train arrival, Jun–Nov 2025 (for ML4) |
 | `gtfs_stops`, `gtfs_routes`, `gtfs_sched_headways` | Schedule lookups per feed year |
+| `gtfs_rep_days` | The typical schedule day chosen per line × day type × year, with its trip count |
 | `load_log` | What was loaded, with status `ok` / `empty` / `missing` |
 | `stations` | Gated station: lines, `line_group`, `has_baseline`, `flag_glx`, `flag_relocated`, `in_recovery_set`, lat/lon |
 | `gated_daily` | Station × day: entries, reported slots, `low_day` (partly reported or shut down) |
