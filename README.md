@@ -18,6 +18,12 @@ To use the data, download `02_db/transit.sqlite` into `data/02_db/` on your lapt
 | `R/02a_stations.R` | Station lookup: name, lines, line group (Multi-line for shared stations), baseline and GLX/Lechmere flags, location |
 | `R/02b_gated.R` | Daily entries per station, partly reported days (`low_day`), weekday 30-minute profiles |
 | `R/02c_reliability.R` | Completeness of the headway data (observed vs scheduled trains) per station-day |
+| `R/03a_ridership.R` | Station × fall weekday riders and recovery vs Fall 2019; day-of-week detail |
+| `R/03b_reliability.R` | Station × fall long-gap rate (complete days) and scheduled service |
+| `R/03c_summaries.R` | Mid-week premium; system, line and station summaries; CSV export to `data/03_derived/` |
+| `R/utils_plot.R` | Line colours, theme, figure save helper |
+| `R/04a_eda_recovery.R` | Recovery charts (f01–f06) |
+| `R/04b_eda_reliability.R` | Reliability charts (f07–f10) |
 | `LOG.md` | What was done, when, and what came out |
 
 ## How to run
@@ -32,6 +38,13 @@ Rscript R/01_gtfs.R
 Rscript R/02a_stations.R
 Rscript R/02b_gated.R
 Rscript R/02c_reliability.R
+# Phase 3 (in this order, under a minute in total)
+Rscript R/03a_ridership.R
+Rscript R/03b_reliability.R
+Rscript R/03c_summaries.R
+# Phase 4 (figures go to figs/)
+Rscript R/04a_eda_recovery.R
+Rscript R/04b_eda_reliability.R
 ```
 
 Each script can be rerun safely: anything already loaded (recorded in the `load_log` table) is skipped. Every script ends by printing its checks.
@@ -53,8 +66,39 @@ Each script can be rerun safely: anything already loaded (recorded in the `load_
 | `gated_profile` | Station × fall × 30-minute slot: weekday share of entries (for clustering) |
 | `station_dir_day` | Station × line × direction × day: observed vs scheduled trains, headways, long gaps |
 | `station_day` | Station × day: `completeness`, `is_complete` (≥ 90% of scheduled trains seen), `long_gap_rate` |
+| `station_year` | Station × fall: riders, recovery, long-gap rate, scheduled service, mid-week premium |
+| `station_year_dow` | Station × fall × weekday (Mon–Fri): riders and recovery vs the same weekday in 2019 |
+| `line_year` | Line group × fall: weighted and median recovery, long-gap rate, service, mid-week premium |
+| `system_year` | Fall: the same measures for the whole recovery set (63 stations) |
+| `station_summary` | Station: 2019 and 2025 values, changes, recovery trend 2021–2025, location |
 
-Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years.
+Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years. The Phase 3 tables are also saved as CSV in `data/03_derived/` (on Drive in `03_derived/`); most EDA and statistics need only these.
+
+### Column guide: `station_year`
+| Column | Meaning |
+|---|---|
+| `riders` | Mean entries per usable fall weekday |
+| `n_days`, `n_low_days`, `enough_days` | Usable weekdays, left-out days, whether there are at least 30 usable weekdays |
+| `riders_2019`, `recovery`, `log_recovery` | Fall 2019 baseline and recovery vs it |
+| `long_gap_rate` | Long gaps ÷ headways on complete weekdays (needs ≥ 10 complete weekdays) |
+| `long_gap_all` | Same on all weekdays (sensitivity check only) |
+| `sched_trips`, `service_ratio` | Scheduled departures on the typical weekday; ratio to Fall 2019 |
+| `sched_hw_peak_min` | Mean scheduled headway 7:00–8:59 (minutes) |
+| `midweek_premium` | Tue–Thu riders ÷ Monday and Friday riders |
+
+## Figures (`figs/`)
+| File | Takeaway |
+|---|---|
+| `f01_monthly_index` | Ridership collapsed in April 2020; still below 2019 |
+| `f02_recovery_by_fall` | About two-thirds of 2019 riders by Fall 2025 |
+| `f03_recovery_by_line` | Red Line and downtown recovered least |
+| `f04_recovery_by_weekday` | Mid-week days now recover most (hybrid work) |
+| `f05_station_ranking` | Stations range from 46% (Davis) to 161% (WTC) |
+| `f06_daily_rhythms` | Downtown peaks in the evening, residential in the morning |
+| `f07_longgap_and_service` | Long gaps fell with service cuts, rose when service returned |
+| `f08_longgap_by_hour` | Green has gaps all day; Red worst in the evening |
+| `f09_recovery_vs_longgap` | No clear link in Fall 2025 (r = -0.12) |
+| `f10_longgap_vs_headway` | Long gaps are rarer where trains run less often |
 
 ## Data sources
 - Gated Station Entries: MBTA portal item `7859894afb5641ce91a2bb03599fdf5b`
