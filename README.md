@@ -15,6 +15,9 @@ To use the data, download `02_db/transit.sqlite` into `data/02_db/` on your lapt
 | `R/01_ridership.R` | Gated station entries (Sep–Nov 2019–2025) and monthly ridership by line (2018–2026) |
 | `R/01_lamp.R` | LAMP subway headways: station-day reliability for all falls, plus every arrival Jun–Nov 2025 |
 | `R/01_gtfs.R` | One mid-October GTFS schedule per year 2019–2025: stops, routes, scheduled subway headways |
+| `R/02a_stations.R` | Station lookup: name, lines, line group (Multi-line for shared stations), baseline and GLX/Lechmere flags, location |
+| `R/02b_gated.R` | Daily entries per station, partly reported days (`low_day`), weekday 30-minute profiles |
+| `R/02c_reliability.R` | Completeness of the headway data (observed vs scheduled trains) per station-day |
 | `LOG.md` | What was done, when, and what came out |
 
 ## How to run
@@ -25,6 +28,10 @@ export DATA_DIR=data          # optional; where data/01_raw and data/02_db go
 Rscript R/01_lamp.R           # longest (~715 daily files)
 Rscript R/01_ridership.R
 Rscript R/01_gtfs.R
+# Phase 2 (in this order)
+Rscript R/02a_stations.R
+Rscript R/02b_gated.R
+Rscript R/02c_reliability.R
 ```
 
 Each script can be rerun safely: anything already loaded (recorded in the `load_log` table) is skipped. Every script ends by printing its checks.
@@ -39,6 +46,14 @@ Each script can be rerun safely: anything already loaded (recorded in the `load_
 | `arrivals_2025` | One scheduled train arrival, Jun–Nov 2025 (for ML4) |
 | `gtfs_stops`, `gtfs_routes`, `gtfs_sched_headways` | Schedule lookups per feed year |
 | `load_log` | What was loaded, with status `ok` / `empty` / `missing` |
+| `stations` | Gated station: lines, `line_group`, `has_baseline`, `flag_glx`, `flag_relocated`, `in_recovery_set`, lat/lon |
+| `gated_daily` | Station × day: entries, reported slots, `low_day` (partly reported or shut down) |
+| `gated_daily_line` | Station × line × day: entries |
+| `gated_profile` | Station × fall × 30-minute slot: weekday share of entries (for clustering) |
+| `station_dir_day` | Station × line × direction × day: observed vs scheduled trains, headways, long gaps |
+| `station_day` | Station × day: `completeness`, `is_complete` (≥ 90% of scheduled trains seen), `long_gap_rate` |
+
+Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years.
 
 ## Data sources
 - Gated Station Entries: MBTA portal item `7859894afb5641ce91a2bb03599fdf5b`

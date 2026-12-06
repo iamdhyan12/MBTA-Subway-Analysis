@@ -55,3 +55,58 @@ These rates are raw. They are not yet restricted to complete station-days (Phase
 **Drive.** Shared folder created by Dhyan: https://drive.google.com/drive/folders/10l7GHk34-uy1tj_NdLL-At_WXl9zYG31. The link is in the README. Before upload, the database was switched from WAL to single-file mode (`PRAGMA journal_mode=DELETE`), so only `transit.sqlite` needs uploading.
 
 **Next (Phase 2).** Completeness per station-day (observed ÷ scheduled departures), `gated_daily`, `gated_profile`, and the Multi-line group.
+
+## 2026-12-05 — Phase 2 (analysis tables, subway)
+
+Followed `phase2_instructions.md`. There are 3 new scripts (`R/02a_stations.R`, `R/02b_gated.R`, `R/02c_reliability.R`) and 2 helpers in `R/utils.R` (`run_sql`, `db_finalize`).
+
+**Step 1: Phase 1 fixes.**
+- **Implausible headways.** `R/01_lamp.R` now leaves out headways with ratio > 10 or a gap > 3 h, and counts them in `n_impl`. LAMP was reloaded: the same 715 days, and the same missing and empty days. Implausible headways are a small share every year: 0.11% (2019), 0.10, 0.09, 0.09, 0.16, 0.09, 0.12% (2025). Long-gap rates dropped slightly, for example 2019 went from 0.1952 to 0.1944.
+- **Missing station IDs (found in a pre-check).** In GSE 2022–2024, the six GLX stations and the Mattapan Line have a NULL `stop_id` (36,289 rows). This is why GLX seemed to appear only from 2024. `R/01_ridership.R` now fills the ID from the same station name in other years, and 0 rows are left without one. Stations per fall are now 64, 62, 62, **69, 71, 71**, 71 (before: 64, 62, 62, 64, 64, 71, 71). Average weekday entries are unchanged.
+
+**Step 2: `stations` (71 rows).**
+- By line group: Red 19, Orange 16, Green 16, Blue 10, Multi-line 7, Silver 2, Mattapan 1.
+- 64 stations have a 2019 baseline. Flags: 6 GLX, 1 relocated (Lechmere). **Recovery set: 63 stations.** Missing location: 0. `place-matt` is the gated data's single entry for the whole Mattapan Line; it takes the location of Mattapan station in GTFS.
+- Multi-line stations: Downtown Crossing (Orange/Red), Government Center (Blue/Green), Haymarket (Green/Orange), North Station (Green/Orange), Park Street (Green/Red), South Station (Red/Silver), State (Blue/Orange).
+- Gated stations with no LAMP data: Courthouse and World Trade Center (Silver Line, which is a bus). They stay in the ridership analysis but have no reliability numbers.
+- Stations missing from some falls:
+  - GLX stations, before they opened. Union Square opened in Mar 2022. The Medford branch (Ball Sq, Magoun, Medford/Tufts) opened in Dec 2022, and its 2022 fall rows are 1–2 stray days. East Somerville and Gilman have gated data only from 2023.
+  - Lechmere and Science Park in 2020–2021, closed for GLX construction.
+  - The Mattapan Line in 2019–2021: no gated data in those years.
+- LAMP has 63 stations with no gate data (Green Line surface stops), plus 4 odd child-stop IDs with no GTFS schedule (`70207`, `71199`, `Union Square-01/02`). None of them is gated.
+
+**Step 3: `gated_daily` (41,884), `gated_daily_line` (46,295), `gated_profile` (22,048).**
+- Average weekday entries match Phase 1 exactly (503,568 in 2019, 320,252 in 2025). The line split adds back with a difference of 0.
+- Profile shares add up to 1 for every station-year. Park Street 2019 peaks at 17:00 (10.4% of the day), the downtown evening peak.
+- Low days by fall: 4, 3, 1, **191, 117, 221**, 46. Most of them are **shutdowns, not reporting gaps**:
+  - Orange Line, Sep 1–16, 2022 (150 days across 16 stations)
+  - Red Line diversions in Oct 2023 and across Fall 2024
+  - Orange Line, Oct 8–Nov 1, 2024
+  - Green Line closures
+
+  Flagging them stops them from counting as lost riders.
+- The three GLX Medford-branch profiles for 2022 rest on a single day, so ML1 should require a minimum number of days per profile.
+- Fix: `year` came back as REAL after the round trip through R, so it is now cast to integer.
+
+**Step 4: `station_dir_day` (173,347), `station_day` (83,103).**
+- **Fix: added trips now count as observed trains.** The instructions used observed = arrivals − added. That gave a mean completeness of only 0.62–0.72, with Red Line northbound at 0.60 everywhere. On 2025-10-15 at Park Street, LAMP tagged 75 of 210 northbound Red Line trains as `ADDED`. These are real trains LAMP could not match to a scheduled trip, so they now count as observed. They stay excluded from the long-gap counts.
+- After the fix, on fall weekdays:
+
+| Fall | Mean completeness | Share complete | Long-gap rate, all days | Long-gap rate, complete days |
+|---|---|---|---|---|
+| 2019 | 0.909 | 0.628 | 0.2024 | 0.1753 |
+| 2020 | 0.922 | 0.714 | 0.1754 | 0.1454 |
+| 2021 | 0.936 | 0.694 | 0.1721 | 0.1392 |
+| 2022 | 0.935 | 0.635 | 0.1590 | 0.1285 |
+| 2023 | 0.918 | 0.587 | 0.1785 | 0.1354 |
+| 2024 | 0.990 | 0.811 | 0.1638 | 0.1643 |
+| 2025 | 0.988 | 0.882 | 0.1608 | 0.1559 |
+
+- 2019 completeness is the lowest, as expected. Gated stations' complete fall-weekday station-days by year: 2583, 3224, 3199, 2208, 2942, 2982, 3436.
+- **Known limitation: the one-day October schedule.** In some years the representative day fell inside a shutdown:
+  - 2023: Red Line and Mattapan.
+  - 2024: Orange Line. Seven stations had no service at all that day, and Back Bay's completeness is about 1.2–1.3 on normal days.
+
+  The effect is that these station-days count as unscheduled, so they are never complete: 257 gated station-days in 2023 and 357 in 2024 are dropped. Others show completeness > 1.2, which still counts as complete. Green Line surface stops show about half of the scheduled trains, a gap in LAMP's surface data; none of these stops is gated.
+
+**Step 5.** Ran `VACUUM` and `db_finalize()`. `transit.sqlite` is **770 MB**, one file with no `-wal`. Updated the README and the draft Drive `00_README.md`. The database still has to be re-uploaded to Drive.
