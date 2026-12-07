@@ -20,7 +20,7 @@ p7 <- ggplot(l7, aes(year, value, colour = line)) +
   scale_colour_manual(values = LINE_COLS) +
   scale_y_continuous(labels = percent) +
   scale_x_continuous(breaks = 2019:2025) +
-  labs(title = "On most lines, long gaps fell when service was cut and rose when it came back",
+  labs(title = "Long gaps fell with the service cuts, then rose again",
        subtitle = "Fall weekdays; long gaps from complete station-days only",
        x = "Fall", y = NULL, colour = NULL)
 save_fig(p7, "f07_longgap_and_service", h = 3.8)
@@ -40,7 +40,8 @@ p8 <- ggplot(hr, aes(hour_order, line, fill = rate)) +
   scale_fill_gradient(low = "#FFF5EB", high = "#D94801", labels = percent) +
   labs(title = "Green Line has long gaps all day; Red is worst in the evening",
        subtitle = "Share of arrivals more than 1.5x the scheduled gap, Fall 2025 weekdays",
-       x = "Hour of day", y = NULL, fill = "Long-gap rate")
+       x = "Hour of day", y = NULL, fill = "Long-gap rate") +
+  guides(fill = guide_colourbar(barwidth = unit(6, "cm")))
 save_fig(p8, "f08_longgap_by_hour", h = 3)
 
 # ---- Fig 9: recovery vs long-gap rate, Fall 2025 -----------------------------------------
@@ -61,10 +62,11 @@ p10 <- ggplot(r10, aes(sched_hw_peak_min, long_gap_rate)) +
   geom_smooth(method = "lm", formula = y ~ x, colour = "grey30", fill = "grey85") +
   geom_point(aes(colour = line), size = 1.4, alpha = 0.7) +
   scale_colour_manual(values = LINE_COLS) +
+  scale_x_log10(breaks = c(3, 5, 7, 10, 15, 20)) +
   scale_y_continuous(labels = percent) +
   labs(title = "Long gaps are rarer where trains are scheduled less often",
        subtitle = "Each dot is a station in one fall, 2019-2025; this is why Phase 5 controls for headway",
-       x = "Scheduled peak headway (minutes, 7:00-8:59)", y = "Long-gap rate", colour = NULL)
+       x = "Scheduled peak headway (minutes, 7:00-8:59, log scale)", y = "Long-gap rate", colour = NULL)
 save_fig(p10, "f10_longgap_vs_headway")
 
 # ---- Numbers for the log ------------------------------------------------------------------

@@ -19,15 +19,15 @@ mon <- dbGetQuery(con, "SELECT month, route_or_line, ridership_average, flag_sou
 base <- mon |> filter(substr(month, 1, 4) == "2019") |> select(line, m, base = ridership_average)
 idx <- mon |> inner_join(base, by = c("line", "m")) |>
   mutate(index = ridership_average / base) |>
-  filter(line != "Mattapan")
+  filter(line != "Mattapan", date >= as.Date("2019-01-01"))
 p1 <- ggplot(idx, aes(date, index, colour = line, linetype = line == "All bus")) +
   geom_hline(yintercept = 1, linetype = "dashed", colour = "grey50") +
   geom_line(linewidth = 0.7) +
   scale_colour_manual(values = LINE_COLS) +
   scale_linetype_manual(values = c(`FALSE` = "solid", `TRUE` = "dashed"), guide = "none") +
-  scale_y_continuous(labels = percent) +
+  scale_y_continuous(labels = percent, breaks = seq(0, 1.2, 0.2)) +
   labs(title = "Subway ridership collapsed in April 2020 and is still below 2019",
-       subtitle = "Weekday riders as a share of the same month in 2019 (MBTA monthly ridership)",
+       subtitle = "Weekday riders vs the same month in 2019 (2019 = 100% by definition)",
        caption = "Orange dip Sep 2022 = shutdown. Green dips 2023-24 look like a source issue.",
        x = NULL, y = "Share of 2019 riders", colour = NULL)
 save_fig(p1, "f01_monthly_index")
@@ -53,10 +53,11 @@ p3 <- ly |> filter(year > 2019) |>
   ggplot(aes(factor(year), line_group, fill = recovery_aggregate)) +
   geom_tile(colour = "white") +
   geom_text(aes(label = percent(recovery_aggregate, 1)), size = 3.2) +
-  scale_fill_gradient(low = "#FDE0DD", high = "#2B8CBE", labels = percent, limits = c(0, NA)) +
+  scale_fill_distiller(palette = "YlGnBu", direction = 1, labels = percent, limits = c(0.2, 1)) +
   labs(title = "The Red Line and downtown stations recovered least",
-       subtitle = "Weekday riders vs Fall 2019, by line group (Multi-line = shared downtown; Silver = bus, 2 stations)",
-       x = "Fall", y = NULL, fill = "Recovery")
+       subtitle = "Weekday riders vs Fall 2019. Multi-line = shared downtown stations; Silver = bus",
+       x = "Fall", y = NULL, fill = "Recovery") +
+  guides(fill = guide_colourbar(barwidth = unit(6, "cm")))
 save_fig(p3, "f03_recovery_by_line", h = 3.5)
 
 # ---- Fig 4: recovery by weekday, Falls 2021-2025 ---------------------------------------

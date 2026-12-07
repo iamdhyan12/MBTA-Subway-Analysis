@@ -24,6 +24,8 @@ To use the data, download `02_db/transit.sqlite` into `data/02_db/` on your lapt
 | `R/utils_plot.R` | Line colours, theme, figure save helper |
 | `R/04a_eda_recovery.R` | Recovery charts (f01–f06) |
 | `R/04b_eda_reliability.R` | Reliability charts (f07–f10) |
+| `R/05a_recovery_stats.R` | Recovery CIs, line tests, mid-week premium test (f11–f12) |
+| `R/05b_regression.R` | RQ1 regressions with station bootstrap and sensitivity checks (f13–f14b) |
 | `LOG.md` | What was done, when, and what came out |
 
 ## How to run
@@ -45,6 +47,9 @@ Rscript R/03c_summaries.R
 # Phase 4 (figures go to figs/)
 Rscript R/04a_eda_recovery.R
 Rscript R/04b_eda_reliability.R
+# Phase 5 (needs broom; 05b takes ~2 min)
+Rscript R/05a_recovery_stats.R
+Rscript R/05b_regression.R
 ```
 
 Each script can be rerun safely: anything already loaded (recorded in the `load_log` table) is skipped. Every script ends by printing its checks.
@@ -72,7 +77,7 @@ Each script can be rerun safely: anything already loaded (recorded in the `load_
 | `system_year` | Fall: the same measures for the whole recovery set (63 stations) |
 | `station_summary` | Station: 2019 and 2025 values, changes, recovery trend 2021–2025, location |
 
-Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years. The Phase 3 tables are also saved as CSV in `data/03_derived/` (on Drive in `03_derived/`); most EDA and statistics need only these.
+Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years. The Phase 3 tables are also saved as CSV in `data/03_derived/` (on Drive in `03_derived/`); most EDA and statistics need only these. Phase 5 adds `stats_ci.csv`, `stats_tests.csv`, `stats_pairwise_lines.csv` and `stats_regression.csv`.
 
 ### Column guide: `station_year`
 | Column | Meaning |
@@ -99,6 +104,10 @@ Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_com
 | `f08_longgap_by_hour` | Green has gaps all day; Red worst in the evening |
 | `f09_recovery_vs_longgap` | No clear link in Fall 2025 (r = -0.12) |
 | `f10_longgap_vs_headway` | Long gaps are rarer where trains run less often |
+| `f11_recovery_ci` | Recovery by fall with 95% intervals |
+| `f12_recovery_by_line_ci` | Red is furthest behind, Blue furthest ahead (2025) |
+| `f13_regression_effects` | No clear link between long gaps and recovery |
+| `f14_regression_residuals`, `f14b_regression_qq` | Regression checks |
 
 ## Data sources
 - Gated Station Entries: MBTA portal item `7859894afb5641ce91a2bb03599fdf5b`
