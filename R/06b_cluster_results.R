@@ -56,7 +56,7 @@ write_csv(tests, file.path(OUT, "ml1_tests.csv"))
 
 # ---- 3. Figures ---------------------------------------------------------------------------
 TYPE_COLS <- setNames(c("#1B9E77", "#D95F02", "#7570B3", "#E7298A", "#66A61E", "#E6AB02")[1:K], TYPE_NAMES[1:K])
-time_axis <- scale_x_continuous(breaks = seq(0, 47, 6), labels = \(s) sprintf("%02d:00", (s / 2 + 3) %% 24))
+time_axis <- scale_x_continuous(breaks = seq(0, 47, 12), labels = \(s) sprintf("%02d:00", (s / 2 + 3) %% 24))
 
 # f17: centroid shape per type (2019) and the same stations' mean shape in 2025
 mean_shape <- function(X, y) as_tibble(X, rownames = "stop_id") |>
@@ -67,16 +67,17 @@ mean_shape <- function(X, y) as_tibble(X, rownames = "stop_id") |>
   group_by(type_2019, slot) |> summarise(share = mean(share), .groups = "drop") |> mutate(year = y)
 f17d <- bind_rows(mean_shape(X19, "2019"), mean_shape(X25, "2025"))
 n_lab <- clusters |> filter(!is.na(type_2019)) |> count(type_2019) |>
-  mutate(lab = sprintf("%s (%d stations)", type_2019, n))
+  mutate(lab = sprintf("%s\n%d stations", type_2019, n))
 p17 <- f17d |> left_join(n_lab, by = "type_2019") |>
+  mutate(lab = factor(lab, levels = n_lab$lab[match(TYPE_NAMES[1:K], n_lab$type_2019)])) |>
   ggplot(aes(slot, share, colour = year)) + geom_line(linewidth = 0.8) +
-  facet_wrap(~lab, ncol = 2) + time_axis +
+  facet_wrap(~lab, nrow = 1) + time_axis +
   scale_y_continuous(labels = percent) +
   scale_colour_manual(values = c("2019" = "grey55", "2025" = "#DA291C")) +
   labs(title = "Three station types; all have flatter peaks in 2025",
        subtitle = "Mean share of weekday entries per 30 minutes; types formed on Fall 2019",
        x = "Time of day", y = "Share of daily entries", colour = "Fall")
-save_fig(p17, "f17_type_profiles", h = 5)
+save_fig(p17, "f17_type_profiles", h = 3.5)
 
 # f18: PCA map of stations coloured by type
 big <- clusters |> filter(!is.na(PC1)) |>
@@ -88,7 +89,8 @@ p18 <- clusters |> filter(!is.na(PC1)) |>
   scale_colour_manual(values = TYPE_COLS) +
   labs(title = "Stations with similar daily rhythms sit close together",
        subtitle = "PCA of Fall 2019 weekday rhythms; 15 busiest stations labelled",
-       x = "PC1", y = "PC2", colour = NULL)
+       x = "PC1 (84%): evening-heavy (left) to morning-heavy (right)",
+       y = "PC2 (6%): timing of the morning peak", colour = NULL)
 save_fig(p18, "f18_pca_types")
 
 # f20: recovery by type
@@ -118,4 +120,9 @@ print(pairwise.t.test(d$log_rec, d$type, p.adjust.method = "holm", pool.sd = FAL
 msg("Peak share 2019 vs 2025 (lower = flatter day)")
 print(clusters |> filter(!is.na(type_2019)) |> group_by(type_2019) |>
         summarise(peak_2019 = median(peak_2019), peak_2025 = median(peak_2025, na.rm = TRUE)))
+msg("Recovery by type without Silver Line stations (WTC, Courthouse)")
+d_ns <- filter(d, line_group != "Silver Line")
+print(anova(lm(log_rec ~ type, data = d_ns)))
+print(kruskal.test(log_rec ~ type, data = d_ns))
+print(d_ns |> group_by(type) |> summarise(stations = n(), median = median(recovery_2025)))
 dbDisconnect(con)
