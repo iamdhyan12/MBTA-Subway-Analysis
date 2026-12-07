@@ -76,3 +76,21 @@ make_calendar <- function(years = 2018:2026) {
            year = year(date)) |>
     select(service_date, year, dow, holiday, is_holiday, is_weekday, day_type, is_fall)
 }
+
+# Station x 48-slot matrix of weekday entry shares for one fall (rows sum to 1).
+# Slot 0 = 03:00 ... slot 47 = 02:30. Missing slots are 0.
+profile_matrix <- function(con, y, min_days = 20, drop = "place-matt") {
+  w <- dbGetQuery(con, "SELECT stop_id, slot, share, n_days FROM gated_profile WHERE year = ?",
+                  params = list(y)) |>
+    filter(n_days >= min_days, !stop_id %in% drop) |>
+    select(stop_id, slot, share) |>
+    complete(stop_id, slot = 0:47, fill = list(share = 0)) |>
+    group_by(stop_id) |> mutate(share = share / sum(share)) |> ungroup() |>
+    arrange(stop_id, slot) |>
+    pivot_wider(names_from = slot, values_from = share, names_prefix = "s")
+  m <- as.matrix(w[, -1]); rownames(m) <- w$stop_id
+  m
+}
+AM_SLOTS     <- paste0("s", 8:12)    # 07:00-09:29
+MIDDAY_SLOTS <- paste0("s", 14:24)   # 10:00-15:29
+PM_SLOTS     <- paste0("s", 26:30)   # 16:00-18:29
