@@ -28,10 +28,12 @@ To use the data, download `02_db/transit.sqlite` into `data/02_db/` on your lapt
 | `R/05b_regression.R` | RQ1 regressions with station bootstrap and sensitivity checks (f13–f14b) |
 | `R/06a_clusters.R` | ML1: PCA, choice of K, k-means and hierarchical check on 2019 rhythms (f15, f16, f19) |
 | `R/06b_cluster_results.R` | ML1: type names, 2025 types, recovery by type (f17, f18, f20) |
+| `R/07a_ridership_data.R` | ML2: station × weekday dataset 2023–2025, calendar flags, split, baseline |
+| `R/07b_ridership_models.R` | ML2: baseline vs linear vs random forest, Nov 2025 test (f21–f24) |
 | `LOG.md` | What was done, when, and what came out |
 
 ## How to run
-Requires R with `tidyverse`, `DBI`, `RSQLite` and `arrow`. Run from the project root:
+Requires R with `tidyverse`, `DBI`, `RSQLite`, `arrow`, `broom`, `cluster` and `ranger`. Run from the project root:
 
 ```sh
 export DATA_DIR=data          # optional; where data/01_raw and data/02_db go
@@ -55,6 +57,9 @@ Rscript R/05b_regression.R
 # Phase 6 (06a: set K from f15, then rerun)
 Rscript R/06a_clusters.R
 Rscript R/06b_cluster_results.R
+# Phase 7 (needs ranger)
+Rscript R/07a_ridership_data.R
+Rscript R/07b_ridership_models.R
 ```
 
 Each script can be rerun safely: anything already loaded (recorded in the `load_log` table) is skipped. Every script ends by printing its checks.
@@ -83,8 +88,9 @@ Each script can be rerun safely: anything already loaded (recorded in the `load_
 | `station_summary` | Station: 2019 and 2025 values, changes, recovery trend 2021–2025, location |
 | `station_clusters_raw`, `cluster_centroids` | k-means cluster and PCA scores per station; 48-slot centroid per cluster |
 | `station_clusters` | Station: `type_2019`, `type_2025`, `changed_type`, peak shares, recovery |
+| `ml2_data` | Station × fall weekday 2023–2025: entries, calendar flags, `split`, `valid`, baseline |
 
-Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years. The Phase 3 tables are also saved as CSV in `data/03_derived/` (on Drive in `03_derived/`); most EDA and statistics need only these. Phase 5 adds `stats_ci.csv`, `stats_tests.csv`, `stats_pairwise_lines.csv` and `stats_regression.csv`. Phase 6 adds `station_clusters.csv` and `ml1_*.csv`.
+Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years. The Phase 3 tables are also saved as CSV in `data/03_derived/` (on Drive in `03_derived/`); most EDA and statistics need only these. Phase 5 adds `stats_ci.csv`, `stats_tests.csv`, `stats_pairwise_lines.csv` and `stats_regression.csv`. Phase 6 adds `station_clusters.csv` and `ml1_*.csv`; Phase 7 adds `ml2_*.csv`.
 
 ### Column guide: `station_year`
 | Column | Meaning |
@@ -121,6 +127,10 @@ Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_com
 | `f18_pca_types` | Stations by type on the PCA map |
 | `f19_dendrogram` | Hierarchical check |
 | `f20_recovery_by_type` | Types recovered about the same |
+| `f21_ridership_test_days` | Models catch the Thanksgiving dip |
+| `f22_ridership_wape` | Baseline beats both models overall |
+| `f23_ridership_station_error` | Worst: GLX stations and shutdowns |
+| `f24_ridership_importance` | Station identity matters most |
 
 ## Data sources
 - Gated Station Entries: MBTA portal item `7859894afb5641ce91a2bb03599fdf5b`
