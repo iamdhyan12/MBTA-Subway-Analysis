@@ -32,6 +32,8 @@ To use the data, download `02_db/transit.sqlite` into `data/02_db/` on your lapt
 | `R/07b_ridership_models.R` | ML2: baseline vs linear vs random forest, Nov 2025 test (f21–f24) |
 | `R/08a_gap_data.R` | ML4: arrival sets Jun–Nov 2025, features, split (writes local `data/02_db/ml4_sets.rds`) |
 | `R/08b_gap_models.R` | ML4: baseline vs logistic vs random forest for long gaps, Nov 2025 test (f25–f28) |
+| `R/09a_scorecard.R` | Station scorecard: recovery, reliability, service, type, Nov surprise, gap risk; watch lists |
+| `R/09b_scorecard_figs.R` | Scorecard figures (f29–f32) |
 | `LOG.md` | What was done, when, and what came out |
 
 ## How to run
@@ -65,6 +67,9 @@ Rscript R/07b_ridership_models.R
 # Phase 8 (08b takes ~15 min)
 Rscript R/08a_gap_data.R
 Rscript R/08b_gap_models.R
+# Phase 9
+Rscript R/09a_scorecard.R
+Rscript R/09b_scorecard_figs.R
 ```
 
 Each script can be rerun safely: anything already loaded (recorded in the `load_log` table) is skipped. Every script ends by printing its checks.
@@ -94,8 +99,9 @@ Each script can be rerun safely: anything already loaded (recorded in the `load_
 | `station_clusters_raw`, `cluster_centroids` | k-means cluster and PCA scores per station; 48-slot centroid per cluster |
 | `station_clusters` | Station: `type_2019`, `type_2025`, `changed_type`, peak shares, recovery |
 | `ml2_data` | Station × fall weekday 2023–2025: entries, calendar flags, `split`, `valid`, baseline |
+| `scorecard_subway` | Recovery-set station: all measures, flags, quadrant, `reliability_watch`, `service_watch` |
 
-Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years. The Phase 3 tables are also saved as CSV in `data/03_derived/` (on Drive in `03_derived/`); most EDA and statistics need only these. Phase 5 adds `stats_ci.csv`, `stats_tests.csv`, `stats_pairwise_lines.csv` and `stats_regression.csv`. Phase 6 adds `station_clusters.csv` and `ml1_*.csv`; Phase 7 adds `ml2_*.csv`; Phase 8 adds `ml4_*.csv`.
+Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years. The Phase 3 tables are also saved as CSV in `data/03_derived/` (on Drive in `03_derived/`); most EDA and statistics need only these. Phase 5 adds `stats_ci.csv`, `stats_tests.csv`, `stats_pairwise_lines.csv` and `stats_regression.csv`. Phase 6 adds `station_clusters.csv` and `ml1_*.csv`; Phase 7 adds `ml2_*.csv`; Phase 8 adds `ml4_*.csv`; Phase 9 adds `scorecard_subway.csv`, `watch_*.csv` and `scorecard_tests.csv`.
 
 ### Column guide: `station_year`
 | Column | Meaning |
@@ -140,6 +146,10 @@ Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_com
 | `f26_gap_precision_recall` | Precise only for the riskiest arrivals |
 | `f27_gap_importance` | Scheduled headway matters most |
 | `f28_gap_calibration` | Forest probabilities are close to honest |
+| `f29_recovery_vs_risk` | Central Red Line and downtown: low recovery, high gap risk |
+| `f30_riders_lost` | Most missing riders are at big downtown and Red Line stations |
+| `f31_scorecard_map` | Map of the scorecard quadrants |
+| `f32_scorecard_pca` | Gap risk goes with fewer trains; recovery is separate |
 
 ## Data sources
 - Gated Station Entries: MBTA portal item `7859894afb5641ce91a2bb03599fdf5b`
