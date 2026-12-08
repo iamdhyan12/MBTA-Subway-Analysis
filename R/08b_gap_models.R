@@ -103,7 +103,8 @@ curve_pts <- imap_dfr(test_s, \(s, nm) {
          tpr = map_dbl(ts, \(t) mean(s[test$long_gap == 1] >= t)),
          precision = map_dbl(ts, \(t) mean(test$long_gap[s >= t])))
 })
-lab_auc <- met |> transmute(model, lab = sprintf("%s (AUC %.2f)", model, roc_auc))
+MODEL_LABS <- c(baseline = "baseline", logistic = "logistic", forest = "forest", forest_down = "forest (downsampled)")
+lab_auc <- met |> transmute(model, lab = sprintf("%s (AUC %.2f)", MODEL_LABS[model], roc_auc))
 p25 <- curve_pts |> left_join(lab_auc, by = "model") |>
   ggplot(aes(fpr, tpr, colour = model)) + geom_abline(linetype = "dashed", colour = "grey60") +
   geom_line(linewidth = 0.8) + coord_equal() +
@@ -116,7 +117,7 @@ save_fig(p25, "f25_gap_roc", h = 4)
 
 p26 <- ggplot(curve_pts, aes(tpr, precision, colour = model)) +
   geom_hline(yintercept = mean(test$long_gap), linetype = "dashed", colour = "grey60") +
-  geom_line(linewidth = 0.8) + scale_colour_manual(values = MODEL_COLS) +
+  geom_line(linewidth = 0.8) + scale_colour_manual(values = MODEL_COLS, labels = MODEL_LABS) +
   scale_x_continuous(labels = percent) + scale_y_continuous(labels = percent) +
   labs(title = "Models are precise only for the riskiest arrivals",
        subtitle = "November 2025; dashed = base rate (what random guessing gets)",
