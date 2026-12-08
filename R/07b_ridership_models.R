@@ -73,7 +73,7 @@ p21 <- ggplot(daily, aes(date, value, colour = series, linewidth = series == "ac
   scale_colour_manual(values = MODEL_COLS) +
   scale_linewidth_manual(values = c(`TRUE` = 1.1, `FALSE` = 0.6), guide = "none") +
   scale_y_continuous(labels = comma) +
-  labs(title = "The models catch the Thanksgiving dip that the baseline misses",
+  labs(title = "Only around Thanksgiving do the models beat the baseline",
        subtitle = "Total weekday entries at all stations, November 2025 (test month)",
        x = NULL, y = "Entries per day", colour = NULL)
 save_fig(p21, "f21_ridership_test_days")
@@ -95,7 +95,12 @@ p23 <- station_err |> slice_max(wape_forest, n = 15) |>
        subtitle = "WAPE by station, November 2025 (random forest)", x = "WAPE (%)", y = NULL, fill = NULL)
 save_fig(p23, "f23_ridership_station_error", h = 4.2)
 
-p24 <- imp |> mutate(feature = fct_reorder(feature, importance)) |>
+p24 <- imp |>
+  mutate(feature = recode(feature, stop_id = "Station", line_group = "Line", year = "Year", type = "Station type",
+                          day_of_fall = "Day of fall", dow = "Weekday", month_f = "Month",
+                          day_after_holiday = "Day after holiday", holiday_week = "Holiday week",
+                          day_before_holiday = "Day before holiday"),
+         feature = fct_reorder(feature, importance)) |>
   ggplot(aes(importance, feature)) + geom_col(fill = "#DA291C", width = 0.6) +
   labs(title = "Station identity matters most; calendar effects are small",
        subtitle = "Random forest permutation importance (increase in error when a feature is shuffled)",
