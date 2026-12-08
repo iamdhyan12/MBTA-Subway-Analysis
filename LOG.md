@@ -1,119 +1,316 @@
 # Work log
 
-## 2026-12-05 — Phase 1 (download and load, subway)
+## Phase 1: download and load (2026-12-05)
 
-**Setup.** Started the repo in `/Users/dhyan/ds5100`. Reused the logic of the old team scripts (`01_download_ridership.R`, `01_download_reliability.R`, `01_download_gtfs.R` on the `main` branch of Transit-Analysis), cut down to the subway and extended to every fall 2019–2025. Kept it to 4 R files.
+- Loaded 4 sources into `transit.sqlite` (736 MB). Reused old team scripts, cut to subway.
+- Gated entries: Sep–Nov 2019–2025, 1.86M rows. All 61 weekdays present each fall.
+- Monthly ridership: subway lines + All Bus, 2018–2026. Dropped Heavy/Light Rail (they're sums).
+- LAMP: 715 days loaded.
+  - Missing: 2019-09-01 to 09-14.
+  - Empty files: 2019-09-15, 2024-11-08 to 11-11, 2024-11-20, and 2025-07-30, 07-31, 08-27, 09-11, 09-15, 11-26, 11-27.
+- `arrivals_2025`: 5.4M train arrivals, Jun–Nov 2025 (for ML4).
+- GTFS: 7 feeds, one per year (in effect on Oct 15).
+- Fixed:
+  - DB lock when two scripts ran at once.
+  - 2021/2022 schedule day fell before the feed started.
+- Drive: https://drive.google.com/drive/folders/10l7GHk34-uy1tj_NdLL-At_WXl9zYG31
 
-**Ridership (`R/01_ridership.R`).**
-- `calendar`: every day 2018–2026. Each fall has 61 weekdays, after removing Labor Day, Columbus Day, Veterans Day and Thanksgiving.
-- `gated_entries`: Sep–Nov of each year, 1.86M rows. All 61 weekdays are present every year.
+## Phase 2: analysis tables (2026-12-05)
 
-| Fall | Stations | Avg weekday entries | vs 2019 |
+- New tables: `stations`, `gated_daily`, `gated_daily_line`, `gated_profile`, `station_dir_day`, `station_day`.
+- Stations: 71 total, 63 in the recovery set, 6 GLX, 7 Multi-line.
+  - Courthouse and WTC (Silver Line) have no LAMP data.
+  - Lechmere and Science Park were closed 2020–2021.
+- Low days: 2022–2024 have many. They're real shutdowns (Orange Sep 2022, Red 2023–24, Orange Oct 2024). Flagged so they don't count as lost riders.
+- Fixed:
+  - Dropped implausible headways (ratio > 10 or gap > 3 h), about 0.1% per year.
+  - GLX and Mattapan had a blank `stop_id` in 2022–2024 (36k rows). Filled it from the station name.
+  - "Added" trains now count as observed trains. Before, Red Line northbound looked only 60% complete.
+  - Schedule day is now picked per line (closest to the median). The old Oct day hit shutdowns in 2023 (Red, Mattapan) and 2024 (Orange). Never-complete station-days went from 257 to 2 (2023) and 357 to 0 (2024).
+- Completeness: 0.91 in 2019, 0.99 in 2025.
+- Long-gap rate on complete days: 17.5% (2019) → 15.6% (2025).
+- Note: 2021-09-28 Red Line disruption at Andrew, Broadway and South Station isn't flagged. Left as is.
+
+## Phase 3: measures (2026-12-05)
+
+Rules, fixed before computing:
+- Weekdays with `low_day = 0`; at least 30 of 61 for a recovery value.
+- Recovery = fall-Y riders ÷ Fall 2019 riders, same station. 63 stations.
+- Long-gap rate on complete days only, at least 10 days.
+- System and line recovery are ridership-weighted, with the median alongside.
+
+| Fall | Recovery | Median | Long-gap | Service vs 2019 |
+|---|---|---|---|---|
+| 2019 | 1.00 | 1.00 | 0.164 | 1.00 |
+| 2020 | 0.24 | 0.25 | 0.127 | 0.98 |
+| 2021 | 0.48 | 0.51 | 0.121 | 0.95 |
+| 2022 | 0.53 | 0.53 | 0.116 | 0.74 |
+| 2023 | 0.54 | 0.56 | 0.106 | 0.78 |
+| 2024 | 0.57 | 0.57 | 0.155 | 0.98 |
+| 2025 | 0.64 | 0.65 | 0.154 | 1.05 |
+
+- 2025 by line: Red 0.59, Multi-line 0.60, Green 0.66, Orange 0.67, Blue 0.74.
+- Weekdays, 2025: Wed 0.67, Mon 0.62, Fri 0.61. Mid-week premium rose at 57 of 63 stations.
+- Stalled since 2021: Kenmore, Sullivan Sq, Ashmont, Davis (0.46, the lowest), Fields Corner.
+- Outlier: WTC at 1.61 (Seaport growth).
+- Long-gap rate vs scheduled headway: r = −0.45. Phase 5 must control for headway and service.
+- 2022: 36% of trains are "added" (23–30% in other years). Treat 2022 reliability with care.
+- Monthly cross-check: agrees, except MBTA's Green Line figure for 2023 (dips 25%, then jumps). Our gated numbers are flat there.
+- Output: 5 CSVs in `data/03_derived/` (316 KB).
+
+## Phase 4: EDA (2026-12-05)
+
+- 10 figures in `figs/` (f01–f10). Titles changed to match what the charts show.
+- f01: drop in April 2020. Orange dip Sep 2022 = shutdown. Green dips 2023–24 look like a source issue.
+- f02: 64% overall by 2025. WTC (161%) is the only high outlier.
+- f03: Red 59% and Multi-line 60% lowest; Blue 74% highest (subway).
+- f04: mid-week leads only from 2022. In 2021 Friday was highest. 2025: Wed 67%, Mon 62%, Fri 61%.
+- f06: Davis peaks at 8am, Park St at 5pm. Peaks are flatter in 2025.
+- f07: Orange, Blue and Multi-line gaps fell in the 2022–23 cuts. Red and Green don't fit as cleanly.
+- f08: Green 20%+ all day. Red worst at 7pm (23%). Blue spike at 11am.
+- f09: no clear link in 2025 (r = −0.12, p = 0.35).
+- f10: clear downward slope (r = −0.43).
+- Correlations (station-years 2020–25): no pair above 0.7. Highest: headway vs service ratio (−0.54), headway vs long gaps (−0.43). OK for Phase 5.
+- Fixed: line names ("Red Line") didn't match the colour keys ("Red"). Added `short_line()`.
+- Main-report picks: f02, f04, f07, plus one ML figure later.
+
+## Phase 5: RQ1 statistics (2026-12-05)
+
+- Orange 2025 at 131% of 2019 trains is real: peak headway fell from 6.3 to 4.8 min.
+
+Rules, fixed before testing:
+
+| Item | Choice |
+|---|---|
+| Unit | Station or station-year, never single days |
+| Recovery CIs | Bootstrap over stations, B = 2000, seed 5110 |
+| Line comparison | ANOVA on 2025 log recovery; Kruskal-Wallis as a check; pairwise t-tests with Holm |
+| Lines compared | Red, Orange, Blue, Green, Multi-line (Silver left out) |
+| Hybrid-work test | Paired t-test, mid-week premium 2025 vs 2019 |
+| Regressions | Station-years 2020–2025 with a long-gap rate |
+| Regression uncertainty | Station bootstrap, B = 1000 |
+| Multiple testing | Holm across the 3 key terms per model |
+| Alpha | 0.05 |
+
+Recovery, 95% bootstrap CIs (weighted):
+
+| Fall | Recovery | 95% CI |
+|---|---|---|
+| 2020 | 0.24 | 0.22–0.27 |
+| 2021 | 0.48 | 0.45–0.51 |
+| 2022 | 0.53 | 0.50–0.56 |
+| 2023 | 0.54 | 0.52–0.57 |
+| 2024 | 0.57 | 0.54–0.60 |
+| 2025 | 0.64 | 0.61–0.66 |
+
+- 2025 by line: Blue 0.74 (0.69–0.79), Orange 0.67, Green 0.66, Multi-line 0.60, Red 0.59 (0.56–0.62).
+- Lines differ: ANOVA F(4,56) = 6.8, p < 0.001. Kruskal-Wallis agrees (p < 0.001). Residuals OK (Shapiro p = 0.37).
+- Pairs (Holm): Red < Blue (p < 0.001), Red < Orange (p = 0.012). Others not significant.
+- Mid-week premium 2025 vs 2019: +0.068 (0.055–0.081), paired t = 10.6, p < 0.001.
+
+Regressions: 356 station-years, 61 stations. Effects in %, station-bootstrap CI, Holm p.
+
+| Term | Between stations | Within station |
+|---|---|---|
+| +10 pp long gaps | +11% (2 to 20), p = 0.048 | +2% (−7 to 13), p = 0.61 |
+| Doubling headway | +3% (−5 to 13), p = 0.53 | −12% (−28 to 7), p = 0.59 |
+| +10 pp scheduled trains | +5% (3 to 9), p < 0.001 | +2% (−2 to 7), p = 0.61 |
+
+- Sensitivity, long-gap term: within stays near zero in every check. Between loses significance with all days (+5%, p = 0.30) and without 2022 (+9%, p = 0.21).
+- Bootstrap CIs are wider than classical for the between model. Clustering matters.
+- Residuals: no strong curve. 2020 is more spread out. Tails a bit heavy.
+
+RQ1 answer: we found no clear link between long gaps and recovery. Within a station, years with more long gaps didn't have lower recovery. Across stations the sign is even positive, but it's weak and not robust. It likely reflects line differences. Scheduled service matters more: stations with more trains vs 2019 recovered more.
+
+Limitations: associations only (fewer riders could also change service). 2022 has many added trains. Completeness is approximate (one schedule day per line). Only ~60 stations.
+
+## Phase 6: ML1 clustering (2026-12-05)
+
+Rules, fixed before running:
+
+| Item | Choice |
+|---|---|
+| Input | Weekday 30-min profiles, Fall 2019; stations with ≥ 20 usable days |
+| Excluded | `place-matt` (whole Mattapan Line, not a station) |
+| Method | K-means on the 48 shares, `nstart = 50`, seed 5110 |
+| Choosing K | Elbow over K = 2–8; silhouette breaks ties; smaller K if tied |
+| Check | Hierarchical (complete linkage), cut at the same K |
+| Cluster order | Cluster 1 = largest morning-peak share |
+| 2025 types | Each 2025 profile goes to the nearest 2019 centroid |
+| Recovery test | ANOVA on 2025 log recovery by type; Kruskal-Wallis check |
+
+- 64 stations clustered.
+- K = 3. Elbow bends at 3 (WSS drop 2→3 is 0.060, 3→4 only 0.029). Silhouette: 0.39 at K = 3 vs 0.31 at K = 4.
+- PCA: PC1 = 84% (morning peak vs evening peak). PC2 = 6% (early 5–7am starts vs the 8–9am peak).
+- Hierarchical agrees 84%. It splits the downtown type in half and merges one half with Mixed.
+
+| Type | Stations | AM / midday / PM share | Examples |
 |---|---|---|---|
-| 2019 | 64 | 503,568 | 1.00 |
-| 2020 | 62 | 120,831 | 0.24 |
-| 2021 | 62 | 236,883 | 0.47 |
-| 2022 | 64 | 259,785 | 0.52 |
-| 2023 | 64 | 266,572 | 0.53 |
-| 2024 | 71 | 277,293 | 0.55 |
-| 2025 | 71 | 320,252 | 0.64 |
+| Residential (morning peak) | 26 | 0.40 / 0.22 / 0.11 | Alewife, Davis, Quincy Center, Wonderland |
+| Mixed (all-day) | 18 | 0.22 / 0.25 / 0.23 | Airport, Harvard, Kenmore, North and South Station |
+| Downtown (evening peak) | 20 | 0.08 / 0.24 / 0.37 | Park St, Downtown Crossing, Kendall, WTC |
 
-The station count rises in 2024 because the Green Line Extension stations appear. The 2025 ratio uses all 71 stations, so the like-for-like station recovery is computed in Phase 3.
+- Changed type by 2025: Maverick, Wood Island, Green St, Jackson Sq (Residential → Mixed); Kenmore (Mixed → Downtown).
+- GLX (2025 only): 5 Residential, Medford/Tufts Mixed.
+- All types have flatter peaks in 2025. Median peak share: Residential 0.104 → 0.087, Downtown 0.101 → 0.088.
+- Recovery 2025, median: Residential 0.63, Mixed 0.66, Downtown 0.69.
+  - ANOVA p = 0.08, Kruskal-Wallis p = 0.13. No pair is significant (Holm).
+- Mid-week premium change, median: Downtown +0.084, Residential +0.062.
 
-- `ridership_monthly`: the subway lines plus All Bus, 2018–2026. `Heavy Rail` and `Light Rail` were dropped because they are sums of the lines. All Bus for 2024-07 is flagged as a known source anomaly.
-- Issue: the first run stopped with "database is locked" while the LAMP script was writing at the same time. I added a busy timeout and reran; the script skipped the years already loaded.
+ML1 answer: the subway has three clear station types: morning residential, all-day mixed and evening downtown. They didn't recover differently in a significant way. If anything, downtown is slightly ahead, not behind. Hybrid work shows up as a stronger mid-week premium downtown, not as fewer riders overall.
 
-**LAMP subway headways (`R/01_lamp.R`).** All 715 index days (7 falls plus Jun–Aug 2025) loaded in about 4 minutes. Each parquet file was deleted after loading.
-- `station_day_rel`: 218,029 rows (station × line × direction × day), with `mode = "subway"`. "Added" (unscheduled) trips are counted in `n_added` but left out of `n_headways` and `n_long_gap`.
-- `arrivals_2025`: 5.39M scheduled arrivals, Jun–Nov 2025 (0.77–1.02M per month), for ML4.
-- Days not loaded (recorded in `load_log`):
-  - Missing from the index: 2019-09-01 to 09-14.
-  - Empty files: 2019-09-15, **2024-11-08 to 11-11 and 2024-11-20** (newly found; not in the old project's list), 2025-07-30, 07-31, 08-27, 09-11, 09-15, 11-26 and 11-27.
+Limitations: only 64 stations. Types depend on K. One fall per profile.
 
-| Fall | Days with data | First day | Headways | Long-gap rate |
+## Phase 7: ML2 ridership prediction (2026-12-05)
+
+Rules, fixed before modelling:
+
+| Item | Choice |
+|---|---|
+| Rows | Station × fall weekday, Falls 2023–2025 |
+| Left out | `low_day = 1`; `place-matt` |
+| Target | log(daily entries) |
+| Train | Fall 2023, Fall 2024, Sep–Oct 2025 |
+| Validation | Oct 2025 (tuning only) |
+| Test | Nov 2025, used once |
+| Headline metric | WAPE; also RMSE, MAE, MAPE |
+| Models | Baseline (station × weekday mean, Sep–Oct 2025), linear regression, random forest |
+| Seed | 5110 |
+
+- Phase 6 check: without WTC and Courthouse, types still don't differ (ANOVA p = 0.32). Downtown is still not lowest. ML1 answer stands.
+- Phase 6 figures: f17 in one row, f18 axes explained. Kept the "Downtown" name.
+- Data: 70 stations, 12,297 rows. Test = 18 Nov weekdays, 1,189 rows. Every station has a type.
+- Holiday flags checked: Veterans Day (Mon 10, Wed 12) and Thanksgiving (Wed 26, Fri 28).
+- Forest tuning on Oct 2025: mtry = 6, min.node.size = 20 (WAPE 17.9%).
+
+| Model | WAPE % | RMSE | MAE | MAPE % |
 |---|---|---|---|---|
-| 2019 | 76 | 09-16 | 1.97M | 0.195 |
-| 2020 | 91 | 09-01 | 2.31M | 0.167 |
-| 2021 | 91 | 09-01 | 2.25M | 0.172 |
-| 2022 | 91 | 09-01 | 1.70M | 0.156 |
-| 2023 | 91 | 09-01 | 2.03M | 0.176 |
-| 2024 | 86 | 09-01 | 2.21M | 0.158 |
-| 2025 | 87 | 09-01 | 2.52M | 0.157 |
+| Baseline | 11.0 | 940 | 523 | 13.8 |
+| Linear | 12.1 | 989 | 576 | 13.1 |
+| Forest | 13.1 | 1,049 | 624 | 14.8 |
 
-These rates are raw. They are not yet restricted to complete station-days (Phase 2), so the 2019 figure is probably inflated by missing records.
-- Issue: the final printout failed (`n = Inf` passed to `print`). Fixed and reran; no days were reloaded.
+- The baseline wins overall.
+- On the 4 days around holidays, WAPE is: baseline 21.8, linear 20.3, forest 13.4. The forest misses the Wed/Fri of Thanksgiving by 1–5%; the baseline misses by 33–42%.
+- On normal days the baseline wins (8.3 vs 10.1 linear, 13.0 forest).
+  - The forest runs low: trees can't extend growth past 2024–25 levels.
+- Worst stations:
+  - The small GLX stations; Medford/Tufts is worst.
+  - Lechmere and Science Park were closed 5–13 Nov.
+  - North Quincy doubled 17–21 Nov during the Braintree branch shutdown.
+  - Davis ran 10–30% above Sep–Oct; the cause is unclear.
+- Importance: station far ahead (1.46), then line (0.12), year (0.10), type (0.05). Weekday and holiday flags are small.
 
-**GTFS (`R/01_gtfs.R`).** Loaded 7 feeds, the one in effect on Oct 15 each year (20191014, 20201014, 20211014, 20221013, 20231011, 20241014, 20251014).
-- `gtfs_stops` (69,498 rows) and `gtfs_routes` (1,932 rows) are kept in full, bus included, for Stage 2.
-- `gtfs_sched_headways`: 100,755 rows (subway line × direction × parent station × hour × day type). `n_departures` doubles as the scheduled count for the Phase 2 completeness check.
-- 114–125 subway parent stations per year.
-- Red Line at Park Street, weekday 8am: 4.3 min (2019), 4.8 (2021), 7.1 (2022), 11.0 (2023), 5.9 (2024), 4.5 (2025). The 2022–2023 cuts are the known service reductions.
-- Issue: the first run used the Wednesday of the week of Oct 15. In 2021 and 2022 that date fell before the feed started, so there were no weekday trips. Changed to the first Wednesday, Saturday and Sunday on or after Oct 15, and reloaded all years.
+ML2 answer: for an ordinary month, "same as last month" is hard to beat. The models only add value around holidays, where the forest is far better. Most big misses come from shutdowns and diversions, which no calendar can predict.
 
-**Result.** `data/02_db/transit.sqlite` is 736 MB. Raw files kept for Drive: gated entries zip (80 MB), monthly CSVs (<1 MB), GTFS zips (102 MB). A draft `data/00_README.md` is ready for the Drive upload (Option B: database plus small raw files, about 0.9 GB).
+Limitations: no weather or events. One test month. Low days left out. Shutdowns shift riders to nearby stations.
+- Future work (ML2): predict each station's change from its recent level, so trees don't have to extend growth. Not done; November has been seen.
 
-**Drive.** Shared folder created by Dhyan: https://drive.google.com/drive/folders/10l7GHk34-uy1tj_NdLL-At_WXl9zYG31. The link is in the README. Before upload, the database was switched from WAL to single-file mode (`PRAGMA journal_mode=DELETE`), so only `transit.sqlite` needs uploading.
+## Phase 8: ML4 late trains (2026-12-05)
 
-**Next (Phase 2).** Completeness per station-day (observed ÷ scheduled departures), `gated_daily`, `gated_profile`, and the Multi-line group.
+Rules, fixed before modelling:
 
-## 2026-12-05 — Phase 2 (analysis tables, subway)
+| Item | Choice |
+|---|---|
+| Rows | Every arrival in `arrivals_2025` |
+| Left out | Station-days with completeness < 0.8 |
+| Label | `long_gap` (headway > 1.5 × scheduled) |
+| Fit | Jun 1 – Oct 10, 2025; 300,000-row sample, seed 5110 |
+| Validation | Oct 11–31 (tuning and threshold only) |
+| Test | Nov 2025, used once |
+| Headline metric | ROC-AUC; also PR-AUC, precision, recall, F1 at the validation-best threshold |
+| Models | Baseline (historical rate), logistic regression, random forest with and without downsampling |
+| Uncertainty | Test AUC bootstrap over November days, B = 200 |
 
-Followed `phase2_instructions.md`. There are 3 new scripts (`R/02a_stations.R`, `R/02b_gated.R`, `R/02c_reliability.R`) and 2 helpers in `R/utils.R` (`run_sql`, `db_finalize`).
+- Phase 7 tidy-ups: f24 feature names, f21 title ("Only around Thanksgiving...").
+- 5.38M arrivals. Removed as incomplete: 4% in Jun, 1–2% Jul–Nov.
+- Sets: fit 300k (127 days), validation 200k (21 days), test 760k (28 days; LAMP has no 26–27 Nov). 125 stations.
+- Base rate: 16.9% fit, 15.4% validation, 15.5% test. Test by line: Green 19.7%, Red 18.7%, Orange 10.7%, Blue 8.6%, Mattapan 5.1%.
+- Fixed: AUC overflowed integers (118k × 642k). Tuning had come out all NA, so we reran it.
+- Tuning: mtry = 4, min.node.size = 200 (validation AUC 0.724).
 
-**Step 1: Phase 1 fixes.**
-- **Implausible headways.** `R/01_lamp.R` now leaves out headways with ratio > 10 or a gap > 3 h, and counts them in `n_impl`. LAMP was reloaded: the same 715 days, and the same missing and empty days. Implausible headways are a small share every year: 0.11% (2019), 0.10, 0.09, 0.09, 0.16, 0.09, 0.12% (2025). Long-gap rates dropped slightly, for example 2019 went from 0.1952 to 0.1944.
-- **Missing station IDs (found in a pre-check).** In GSE 2022–2024, the six GLX stations and the Mattapan Line have a NULL `stop_id` (36,289 rows). This is why GLX seemed to appear only from 2024. `R/01_ridership.R` now fills the ID from the same station name in other years, and 0 rows are left without one. Stations per fall are now 64, 62, 62, **69, 71, 71**, 71 (before: 64, 62, 62, 64, 64, 71, 71). Average weekday entries are unchanged.
+| Model | ROC-AUC (95% CI) | PR-AUC | Precision | Recall | Flagged |
+|---|---|---|---|---|---|
+| Baseline | 0.63 (0.62–0.64) | 0.23 | 0.22 | 0.57 | 40% |
+| Logistic | 0.70 (0.68–0.72) | 0.38 | 0.30 | 0.48 | 25% |
+| Forest | 0.71 (0.69–0.72) | 0.38 | 0.28 | 0.54 | 30% |
+| Forest, downsampled | 0.71 (0.69–0.72) | 0.37 | 0.28 | 0.55 | 31% |
 
-**Step 2: `stations` (71 rows).**
-- By line group: Red 19, Orange 16, Green 16, Blue 10, Multi-line 7, Silver 2, Mattapan 1.
-- 64 stations have a 2019 baseline. Flags: 6 GLX, 1 relocated (Lechmere). **Recovery set: 63 stations.** Missing location: 0. `place-matt` is the gated data's single entry for the whole Mattapan Line; it takes the location of Mattapan station in GTFS.
-- Multi-line stations: Downtown Crossing (Orange/Red), Government Center (Blue/Green), Haymarket (Green/Orange), North Station (Green/Orange), Park Street (Green/Red), South Station (Red/Silver), State (Blue/Orange).
-- Gated stations with no LAMP data: Courthouse and World Trade Center (Silver Line, which is a bus). They stay in the ridership analysis but have no reliability numbers.
-- Stations missing from some falls:
-  - GLX stations, before they opened. Union Square opened in Mar 2022. The Medford branch (Ball Sq, Magoun, Medford/Tufts) opened in Dec 2022, and its 2022 fall rows are 1–2 stray days. East Somerville and Gilman have gated data only from 2023.
-  - Lechmere and Science Park in 2020–2021, closed for GLX construction.
-  - The Mattapan Line in 2019–2021: no gated data in those years.
-- LAMP has 63 stations with no gate data (Green Line surface stops), plus 4 odd child-stop IDs with no GTFS schedule (`70207`, `71199`, `Union Square-01/02`). None of them is gated.
+- Both models clearly beat the baseline. Forest and logistic are a tie: their intervals overlap.
+- PR-AUC 0.38 is about 2.4× the base rate (0.155).
+- In plain words: flagging 30% of arrivals catches 54% of long gaps, and 28% of flags are right.
+- The riskiest few arrivals are flagged with 70%+ precision.
+- Downsampling changed nothing.
+- Calibration: the plain forest is close. It is a bit too high for its riskiest arrivals.
+- Importance: scheduled headway first (0.055), then station (0.021), type, branch, line. Hour, day and peak add little.
+- Riskiest stations: all central Green Line, about 28–35% predicted, and the actual rates match.
+  - Exception: Medford/Tufts is predicted 39% but was 11%. Its long-gap rate fell steadily from 50% in June to 11% in November. The model learned the old pattern.
 
-**Step 3: `gated_daily` (41,884), `gated_daily_line` (46,295), `gated_profile` (22,048).**
-- Average weekday entries match Phase 1 exactly (503,568 in 2019, 320,252 in 2025). The line split adds back with a difference of 0.
-- Profile shares add up to 1 for every station-year. Park Street 2019 peaks at 17:00 (10.4% of the day), the downtown evening peak.
-- Low days by fall: 4, 3, 1, **191, 117, 221**, 46. Most of them are **shutdowns, not reporting gaps**:
-  - Orange Line, Sep 1–16, 2022 (150 days across 16 stations)
-  - Red Line diversions in Oct 2023 and across Fall 2024
-  - Orange Line, Oct 8–Nov 1, 2024
-  - Green Line closures
+ML4 answer: long gaps can be predicted moderately well in advance (AUC 0.71). That's clearly better than "what usually happens here at this hour" (0.63). Most of the signal is the schedule itself: frequent service has more long gaps. Logistic regression does as well as the forest.
 
-  Flagging them stops them from counting as lost riders.
-- The three GLX Medford-branch profiles for 2022 rest on a single day, so ML1 should require a minimum number of days per profile.
-- Fix: `year` came back as REAL after the round trip through R, so it is now cast to integer.
+Limitations: one test month. No real-time data (incidents, crowding). Summer completeness is measured against the October schedule.
 
-**Step 4: `station_dir_day` (173,347), `station_day` (83,103).**
-- **Fix: added trips now count as observed trains.** The instructions used observed = arrivals − added. That gave a mean completeness of only 0.62–0.72, with Red Line northbound at 0.60 everywhere. On 2025-10-15 at Park Street, LAMP tagged 75 of 210 northbound Red Line trains as `ADDED`. These are real trains LAMP could not match to a scheduled trip, so they now count as observed. They stay excluded from the long-gap counts.
-- **Fix: a typical schedule day per line (`R/01_gtfs.R`).**
-  - **The problem.** The single October schedule day fell inside a shutdown in 2023 (Red Line, Mattapan) and in 2024 (Orange Line; seven stations had no service that day). Those station-days could never count as complete: 257 gated station-days in 2023 and 357 in 2024. That removed whole lines from those years.
-  - **What I changed.** For each line and day type, the candidates are every Wednesday, Saturday and Sunday in Sep–Nov that falls inside the feed's calendar and is not a holiday. The script picks the candidate whose subway trip count is closest to that line's median over the candidates, and breaks ties by nearness to Oct 15. The choice is stored in `gtfs_rep_days` and in `gtfs_sched_headways.rep_date`.
-  - **Candidates.** Each line has 6–8 candidate days per year, so the warning for fewer than 4 never fired.
-  - **Weekday days chosen:** 2023 Red and Mattapan moved to 2023-10-11, before the diversion. 2024 Orange moved to 2024-10-23 (330 trips, against 250 in 2023 and 422 in 2025).
-- **Result.** Gated station-days that can never be complete: 2023 went from 257 to **2**, and 2024 from 357 to **0**. Fall weekday results:
+## Phase 9: scorecard (2026-12-05)
 
-| Fall | Mean completeness | Share complete | Long-gap rate, all days | Long-gap rate, complete days |
+Rules, fixed before building:
+
+| Item | Rule |
+|---|---|
+| Stations | Recovery set (63) |
+| Low recovery | 2025 recovery below the median |
+| High gap risk | ML4 predicted risk (Nov, forest) above the median |
+| Service gap | 2025 scheduled trains below 95% of 2019 |
+| Stalled | Recovery trend 2021–2025 ≤ 0 |
+| Riders lost | Fall 2019 − Fall 2025 weekday riders |
+| Reliability watch | Low recovery and high gap risk; top 10 by riders lost |
+| Service watch | Low recovery and service gap; top 10 by riders lost |
+| November surprise | 100 × (actual ÷ baseline − 1), info only |
+
+- 63 stations. Medians: recovery 0.653, gap risk 0.11. No gap risk for Courthouse and WTC (no LAMP data).
+- Quadrants:
+  - Low recovery, high risk: 19
+  - High recovery, low risk: 19
+  - Low recovery, low risk: 12
+  - High recovery, high risk: 11
+
+Reliability watch (low recovery, high gap risk; top 10 by riders lost):
+
+| Station | Line | Recovery | Riders lost | Gap risk |
 |---|---|---|---|---|
-| 2019 | 0.909 | 0.628 | 0.2024 | 0.1753 |
-| 2020 | 0.925 | 0.716 | 0.1754 | 0.1454 |
-| 2021 | 0.918 | 0.646 | 0.1721 | 0.1349 |
-| 2022 | 0.935 | 0.635 | 0.1590 | 0.1285 |
-| 2023 | 0.919 | 0.650 | 0.1785 | 0.1314 |
-| 2024 | 0.960 | 0.827 | 0.1638 | 0.1601 |
-| 2025 | 0.988 | 0.882 | 0.1608 | 0.1559 |
+| Downtown Crossing | Multi-line | 0.51 | 11,956 | 0.14 |
+| South Station | Multi-line | 0.56 | 10,999 | 0.18 |
+| Park Street | Multi-line | 0.57 | 7,675 | 0.25 |
+| Kendall/MIT | Red | 0.58 | 7,409 | 0.17 |
+| Harvard | Red | 0.65 | 6,518 | 0.19 |
+| Davis | Red | 0.46 | 6,407 | 0.16 |
+| Central | Red | 0.60 | 6,012 | 0.17 |
+| Alewife | Red | 0.57 | 5,186 | 0.13 |
+| Porter | Red | 0.54 | 3,978 | 0.15 |
+| Charles/MGH | Red | 0.64 | 3,825 | 0.18 |
 
-- 2019 completeness is the lowest, as expected. Complete fall-weekday station-days at gated stations, by year: 2583, 3240, 3129, 2208, **3192, 3092**, 3436. 2023 and 2024 went up from 2942 and 2982.
-- **Shutdown days now show low completeness and stay incomplete.** Example: Back Bay is at about 0.73 on Orange Line segment-shutdown days in Oct 2024 (Oct 8–18, Oct 28–Nov 1) and 0.92–1.00 on normal days. Its entries stayed normal, so `low_day = 0` is correct.
-- **Fall weekdays with completeness < 0.3 at gated stations:** in 2023–2025, every one is either flagged as `low_day` or has no gated entries that day. In both cases it doesn't count as lost riders.
-  - Not flagged: 2021-09-28 at Andrew, Broadway and South Station (completeness about 0.25; entries low but above the low-day threshold). This looks like a one-day Red Line disruption, and it is left as is.
-- **Remaining cases.**
-  - Science Park in 2021: 47 unscheduled days, because trains ran through while the station was closed. It has no gated data that year.
-  - Completeness > 1.2: 67–410 station-days per fall, mostly Green Line. These count as complete.
-  - Green Line surface stops show about half of the scheduled trains, a gap in LAMP's surface data. None of them is gated.
+Service watch (low recovery, under 95% of 2019 trains). Only 6 stations qualify:
 
-**Step 5.** Ran `VACUUM` and `db_finalize()`. `transit.sqlite` is **770 MB**, one file with no `-wal`. Updated the README and the draft Drive `00_README.md`. The database still has to be re-uploaded to Drive.
+| Station | Line | Recovery | Riders lost | Service vs 2019 |
+|---|---|---|---|---|
+| Park Street | Multi-line | 0.57 | 7,675 | 0.92 |
+| Ashmont | Red | 0.53 | 4,355 | 0.90 |
+| Kenmore | Green | 0.58 | 3,108 | 0.87 |
+| Arlington | Green | 0.56 | 3,048 | 0.89 |
+| Riverside | Green | 0.52 | 831 | 0.87 |
+| Symphony | Green | 0.58 | 755 | 0.93 |
+
+- On both lists: Park Street only.
+- Stalled (trend ≤ 0): Kenmore, Sullivan Sq, Ashmont, Davis, Fields Corner. Same as Phase 3. Kenmore and Ashmont are also on the service list.
+- Gap risk differs by type (Kruskal-Wallis p = 0.003): Residential 0.10, Downtown 0.18, Mixed 0.18.
+- Recovery vs gap risk: Spearman rho = −0.14, p = 0.29. Weak, as RQ1 found.
+- November surprises (actual vs baseline):
+  - North Quincy +30%: Braintree branch shutdown.
+  - Courthouse +22%: unclear, Seaport/Silver Line.
+  - Kenmore −21%: likely no Red Sox games after September; the baseline includes them.
+- Scorecard PCA (scaled): PC1 = 46%, PC2 = 26%.
+  - PC1: gap risk and long gaps vs service ratio. Stations with high gap risk tend to have fewer trains than in 2019 (Green Line).
+  - PC2: recovery and trend. Recovery is mostly separate from reliability.
+- Phase 8 polish: f25/f26 legends say "forest (downsampled)". Results unchanged.
+
+Scorecard answer: the biggest losses are at a few large stations: Downtown Crossing, South Station, Park Street and the central Red Line (Kendall to Alewife). Each lost 4,000–12,000 weekday riders. They also have above-median gap risk, so they lead the reliability watch list. Park Street also runs fewer trains than 2019, which makes it the strongest single case. The Green Line has fewer trains and high gap risk, but recovery there isn't consistently lower. Overall, low recovery and poor service overlap at these stations, but it's not proven that fixing service would bring riders back.
+
+Limitations: the rules are simple medians. Associations only. ML4 risk comes from one month.
