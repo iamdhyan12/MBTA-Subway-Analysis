@@ -30,6 +30,8 @@ To use the data, download `02_db/transit.sqlite` into `data/02_db/` on your lapt
 | `R/06b_cluster_results.R` | ML1: type names, 2025 types, recovery by type (f17, f18, f20) |
 | `R/07a_ridership_data.R` | ML2: station × weekday dataset 2023–2025, calendar flags, split, baseline |
 | `R/07b_ridership_models.R` | ML2: baseline vs linear vs random forest, Nov 2025 test (f21–f24) |
+| `R/08a_gap_data.R` | ML4: arrival sets Jun–Nov 2025, features, split (writes local `data/02_db/ml4_sets.rds`) |
+| `R/08b_gap_models.R` | ML4: baseline vs logistic vs random forest for long gaps, Nov 2025 test (f25–f28) |
 | `LOG.md` | What was done, when, and what came out |
 
 ## How to run
@@ -60,6 +62,9 @@ Rscript R/06b_cluster_results.R
 # Phase 7 (needs ranger)
 Rscript R/07a_ridership_data.R
 Rscript R/07b_ridership_models.R
+# Phase 8 (08b takes ~15 min)
+Rscript R/08a_gap_data.R
+Rscript R/08b_gap_models.R
 ```
 
 Each script can be rerun safely: anything already loaded (recorded in the `load_log` table) is skipped. Every script ends by printing its checks.
@@ -90,7 +95,7 @@ Each script can be rerun safely: anything already loaded (recorded in the `load_
 | `station_clusters` | Station: `type_2019`, `type_2025`, `changed_type`, peak shares, recovery |
 | `ml2_data` | Station × fall weekday 2023–2025: entries, calendar flags, `split`, `valid`, baseline |
 
-Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years. The Phase 3 tables are also saved as CSV in `data/03_derived/` (on Drive in `03_derived/`); most EDA and statistics need only these. Phase 5 adds `stats_ci.csv`, `stats_tests.csv`, `stats_pairwise_lines.csv` and `stats_regression.csv`. Phase 6 adds `station_clusters.csv` and `ml1_*.csv`; Phase 7 adds `ml2_*.csv`.
+Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_complete = 1` for comparing reliability across years. The Phase 3 tables are also saved as CSV in `data/03_derived/` (on Drive in `03_derived/`); most EDA and statistics need only these. Phase 5 adds `stats_ci.csv`, `stats_tests.csv`, `stats_pairwise_lines.csv` and `stats_regression.csv`. Phase 6 adds `station_clusters.csv` and `ml1_*.csv`; Phase 7 adds `ml2_*.csv`; Phase 8 adds `ml4_*.csv`.
 
 ### Column guide: `station_year`
 | Column | Meaning |
@@ -131,6 +136,10 @@ Use `in_recovery_set = 1` for recovery, `low_day = 0` for ridership, and `is_com
 | `f22_ridership_wape` | Baseline beats both models overall |
 | `f23_ridership_station_error` | Worst: GLX stations and shutdowns |
 | `f24_ridership_importance` | Station identity matters most |
+| `f25_gap_roc` | Both models beat the baseline (AUC 0.71 vs 0.63) |
+| `f26_gap_precision_recall` | Precise only for the riskiest arrivals |
+| `f27_gap_importance` | Scheduled headway matters most |
+| `f28_gap_calibration` | Forest probabilities are close to honest |
 
 ## Data sources
 - Gated Station Entries: MBTA portal item `7859894afb5641ce91a2bb03599fdf5b`
