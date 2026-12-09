@@ -201,7 +201,6 @@ All 32 figures are in [`figs/`](figs/), numbered by phase (f01–f10 exploration
 - All results are **associations, not causes**; fewer riders can also lead to service changes.
 - **Subway only.** Bus, commuter rail and ungated Green Line surface stops are not in the recovery analysis.
 - Scheduled service comes from **one typical schedule day per line per year**, so completeness is approximate.
-- Each prediction model was tested on **one month** (November 2025).
 - Recovery leaves out shutdown days, so it reflects normal operations rather than total demand.
 
 **Future work**
@@ -256,7 +255,6 @@ Rscript R/09b_scorecard_figs.R
 
 - Every script can be rerun safely: anything already loaded is skipped (tracked in a `load_log` table).
 - Random steps use `set.seed(5110)`.
-- Each script ends by printing its own checks. [`LOG.md`](LOG.md) records what each phase produced and every issue fixed.
 - Set `DATA_DIR` to change where data is stored (default `data/`).
 
 ### Database tables (`data/02_db/transit.sqlite`)
@@ -288,10 +286,8 @@ Small results tables (recovery, statistics, model metrics, scorecard) are also e
 ---
 
 ## Team
-
-Aryan Mehta · Chaman Kumar · Dhyan Patel · Nishi Patel · Priya Mehta
-
-Each member's contributions are listed in the Statement of Contributions in the final report.
+Group 4:
+Aryan Mehta, Chaman Kumar, Dhyan Patel, Nishi Patel, Priya Mehta
 
 ## References
 
@@ -299,5 +295,3 @@ Each member's contributions are listed in the Statement of Contributions in the 
 - Massachusetts Bay Transportation Authority. *LAMP subway on-time performance (v1).* https://performancedata.mbta.com/
 - Massachusetts Bay Transportation Authority. *GTFS archived feeds.* https://cdn.mbta.com/archive/archived_feeds.txt
 - James, G., Witten, D., Hastie, T., Tibshirani, R. *An Introduction to Statistical Learning with Applications in R*, 2nd ed. Springer, 2021.
-- Bruce, P., Bruce, A., Gedeck, P. *Practical Statistics for Data Scientists*, 2nd ed. O'Reilly, 2020.
-- Wright, M. N., Ziegler, A. ranger: A fast implementation of random forests. *Journal of Statistical Software* 77(1), 2017.
